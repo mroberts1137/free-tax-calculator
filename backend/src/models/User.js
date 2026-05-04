@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const { encryptData } = require('../utils/encryption');
 
 const userSchema = new mongoose.Schema(
   {
@@ -73,36 +74,29 @@ userSchema.pre('save', async function (next) {
   }
 });
 
-// Method to compare passwords
-userSchema.methods.comparePassword = async function (candidatePassword) {
-  return await bcrypt.compare(candidatePassword, this.password);
-};
-
-// Encrypt sensitive personal info before saving
+// Encrypt sensitive personal info (SSN) before saving
 userSchema.pre('save', async function (next) {
   if (!this.isModified('personalInfo.ssn') || !this.personalInfo?.ssn)
     return next();
 
   try {
-    const crypto = require('crypto');
-    const algorithm = 'aes-256-gcm';
-    const key = crypto.scryptSync(
-      process.env.ENCRYPTION_KEY || 'default-key',
-      'salt',
-      32
-    );
-    const iv = crypto.randomBytes(12);
-
-    const cipher = crypto.createCipheriv(algorithm, key, iv);
-    let encrypted = cipher.update(this.personalInfo.ssn, 'utf8', 'hex');
-    encrypted += cipher.final('hex');
-    const authTag = cipher.getAuthTag().toString('hex');
-
-    this.personalInfo.ssn = `${iv.toString('hex')}:${authTag}:${encrypted}`;
+    this.personalInfo.ssn = encryptData(this.personalInfo.ssn);
     next();
   } catch (err) {
     next(err);
   }
 });
+
+// Method to compare passwords
+userSchema.methods.comparePassword = async function (candidatePassword) {
+  return await bcrypt.compare(candidatePassword, this.password);
+};
+
+// Method to get decrypted SSN (for authorized access only)
+userSchema.methods.getDecryptedSSN = function () {
+  const { decryptData } = require('../utils/encryption');
+  if (!this.personalInfo?.ssn) return null;
+  return decryptData(this.personalInfo.ssn);
+};
 
 module.exports = mongoose.model('User', userSchema);
