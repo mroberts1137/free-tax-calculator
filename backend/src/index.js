@@ -33,12 +33,12 @@ app.use('/api/tax', taxRoutes);
 const { errorHandler } = require('./middleware/errorHandler');
 app.use(errorHandler);
 
-const PORT = process.env.PORT || 5000;
+const PORT = 5000; //process.env.PORT || 5000;
 
 mongoose
-  .connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/taxcalc', {
-    useNewUrlParser: true,
-    useUnifiedTopology: true
+  .connect(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/taxcalc', {
+    // useNewUrlParser: true,
+    // useUnifiedTopology: true
   })
   .then(() => {
     console.log('Connected to MongoDB');
